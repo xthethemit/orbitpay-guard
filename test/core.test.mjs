@@ -1,0 +1,14 @@
+import assert from "node:assert";
+import { validateRequest, sep7PayUri, assessDestination, summarizeTx, isAccountId } from "../src/core.js";
+const G = "G" + "A".repeat(55);
+assert.equal(isAccountId(G), true); assert.equal(isAccountId("G123"), false);
+assert.equal(validateRequest({ destination: G, amount: "10", memo: "rent" }).ok, true);
+assert.equal(validateRequest({ destination: G, amount: "-1" }).ok, false);
+assert.equal(validateRequest({ destination: G, amount: "1", memo: "x".repeat(29) }).ok, false);
+const uri = sep7PayUri({ destination: G, amount: "10", memo: "rent" });
+assert.ok(uri.startsWith("web+stellar:pay?") && uri.includes("memo_type=MEMO_TEXT"));
+assert.equal(assessDestination(null).ready, false);
+assert.equal(assessDestination({ balances: [{ asset_type: "native", balance: "5" }] }).ready, true);
+assert.equal(assessDestination({ balances: [] }, "USDC", G).ready, false);
+assert.equal(summarizeTx({ hash: "abc", successful: true, ledger: 1 }).verdict, "Settled on-chain.");
+console.log("all core tests passed");

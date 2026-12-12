@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OrbitPay Guard — Stellar payment requests that can't silently fail</title>
+<style>body{font-family:system-ui;max-width:760px;margin:2rem auto;padding:0 1rem;background:#0b1020;color:#e8ecf8}input,select,button{width:100%;padding:.7rem;margin:.3rem 0 1rem;border-radius:8px;border:1px solid #334;background:#141b33;color:#fff}button{background:#5b5bd6;font-weight:700;cursor:pointer}.card{background:#121830;padding:1.2rem;border-radius:14px;margin:1rem 0}.ok{color:#7ee2a8}.bad{color:#ff9c9c}.warn{color:#ffd97e}code{word-break:break-all}</style></head>
+<body><h1>🛰️ OrbitPay Guard</h1>
+<p>Most failed Stellar payments fail <em>before</em> signing: unfunded destination, missing trustline, missing memo. OrbitPay Guard checks the destination live on Horizon, then hands the payer a SEP-7 link their wallet signs. No keys ever touch this page.</p>
+<div class="card"><label>Network</label><select id="net"><option value="testnet">Testnet</option><option value="public">Mainnet</option></select>
+<label>Destination account (G…)</label><input id="dest" placeholder="G...">
+<label>Amount</label><input id="amt" type="number" step="any" value="10">
+<label>Asset code</label><input id="asset" value="XLM">
+<label>Issuer (non-XLM only)</label><input id="issuer" placeholder="G...">
+<label>Memo</label><input id="memo" placeholder="invoice-42">
+<button id="check">Check destination &amp; build payment link</button><div id="out"></div></div>
+<div class="card"><h2>Verify a receipt</h2><label>Transaction hash</label><input id="hash"><button id="verify">Verify on Horizon</button><div id="rout"></div></div>
+<script type="module">
+import { validateRequest, sep7PayUri, assessDestination, summarizeTx, horizonGet } from "./src/core.js";
+const $=id=>document.getElementById(id);
+$("check").onclick=async()=>{const req={destination:$("dest").value.trim(),amount:$("amt").value,asset:$("asset").value.trim()||"XLM",issuer:$("issuer").value.trim(),memo:$("memo").value,network:$("net").value};
+const v=validateRequest(req);let h=v.errors.map(e=>`<p class="bad">✖ ${e}</p>`).join("")+v.warnings.map(w=>`<p class="warn">⚠ ${w}</p>`).join("");
+if(v.ok){try{const acct=await horizonGet(req.network,`/accounts/${req.destination}`);const a=assessDestination(acct,req.asset,req.issuer);
+h+=a.reasons.map(r=>`<p class="${a.ready?"ok":"bad"}">${a.ready?"✔":"✖"} ${r}</p>`).join("");
+if(a.ready){const uri=sep7PayUri(req);h+=`<p><a href="${uri}"><button>Open in wallet (SEP-7)</button></a></p><code>${uri}</code>`;}}catch(e){h+=`<p class="bad">Horizon error: ${e.message}</p>`;}}
+$("out").innerHTML=h;};
+$("verify").onclick=async()=>{try{const tx=await horizonGet($("net").value,`/transactions/${$("hash").value.trim()}`);
+$("rout").innerHTML=tx?`<p class="${tx.successful?"ok":"bad"}">${summarizeTx(tx).verdict}</p><code>${JSON.stringify(summarizeTx(tx),null,2)}</code>`:`<p class="bad">Transaction not found on this network.</p>`;}catch(e){$("rout").innerHTML=`<p class="bad">${e.message}</p>`;}};
+</script></body></html>
